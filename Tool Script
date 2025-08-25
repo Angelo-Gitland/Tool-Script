@@ -1,0 +1,273 @@
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local playerGui = player:WaitForChild("PlayerGui")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+-- Helper function for rainbow color
+local function rainbowColor(t)
+    local hue = tick() % t / t
+    return Color3.fromHSV(hue, 1, 1)
+end
+
+-- Main GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "OPToolsGUI"
+screenGui.Parent = playerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 250, 0, 350)
+mainFrame.Position = UDim2.new(0.5, -125, 0.5, -175)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+title.Text = "OP Tools"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Parent = mainFrame
+
+-- Credit
+local credit = Instance.new("TextLabel")
+credit.Size = UDim2.new(1, 0, 0, 20)
+credit.Position = UDim2.new(0, 0, 0, 30)
+credit.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+credit.Text = "Made by @elijah145887"
+credit.TextColor3 = Color3.fromRGB(200, 200, 200)
+credit.TextSize = 14
+credit.Parent = mainFrame
+
+-- Close button
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -30, 0, 0)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(255, 0, 0)
+closeBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+closeBtn.Parent = mainFrame
+
+closeBtn.MouseButton1Click:Connect(function()
+    screenGui.Enabled = false
+end)
+
+-- Minimize button
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 30, 0, 30)
+minBtn.Position = UDim2.new(1, -60, 0, 0)
+minBtn.Text = "_"
+minBtn.TextColor3 = Color3.fromRGB(255, 255, 0)
+minBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+minBtn.Parent = mainFrame
+
+-- Scroll frame to hold buttons
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Size = UDim2.new(1, -10, 1, -60)
+scrollFrame.Position = UDim2.new(0, 5, 0, 50)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+scrollFrame.Parent = mainFrame
+
+local uiList = Instance.new("UIListLayout")
+uiList.Padding = UDim.new(0, 5)
+uiList.SortOrder = Enum.SortOrder.LayoutOrder
+uiList.Parent = scrollFrame
+
+-- Minimize tween
+local minimized = false
+local tweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+minBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    if minimized then
+        TweenService:Create(mainFrame, tweenInfo, {Size = UDim2.new(0, 250, 0, 30)}):Play()
+    else
+        TweenService:Create(mainFrame, tweenInfo, {Size = UDim2.new(0, 250, 0, 350)}):Play()
+    end
+end)
+
+-- Function to create tool buttons
+local function createToolButton(toolName, callback)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, 0, 0, 40)
+    button.Text = toolName
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+    button.Parent = scrollFrame
+    button.MouseButton1Click:Connect(callback)
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, uiList.AbsoluteContentSize.Y + 10)
+    return button
+end
+
+-- === TOOL FUNCTIONALITY ===
+local noclip = false
+local healing = false
+
+-- Spin button (continuous, stable, flings nearby players)
+createToolButton("Spin", function()
+    local torso = character:FindFirstChild("HumanoidRootPart")
+    if not torso then return end
+    if torso:FindFirstChild("SpinFling") then return end -- Already spinning
+
+    local tag = Instance.new("BoolValue")
+    tag.Name = "SpinFling"
+    tag.Parent = torso
+
+    -- Spin character
+    local bav = Instance.new("BodyAngularVelocity")
+    bav.MaxTorque = Vector3.new(0, 1e6, 0)
+    bav.AngularVelocity = Vector3.new(0, 100, 0)
+    bav.Parent = torso
+
+    -- Keep upright
+    local bg = Instance.new("BodyGyro")
+    bg.MaxTorque = Vector3.new(1e6, 0, 1e6)
+    bg.CFrame = torso.CFrame
+    bg.Parent = torso
+
+    -- Continuously fling nearby players
+    local flingConnection
+    flingConnection = RunService.RenderStepped:Connect(function()
+        for _, plr in pairs(game.Players:GetPlayers()) do
+            if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                local target = plr.Character.HumanoidRootPart
+                local dist = (torso.Position - target.Position).Magnitude
+                if dist <= 10 then
+                    target.Velocity = Vector3.new(0, 100, 0) + (target.Position - torso.Position).Unit * 50
+                end
+            end
+        end
+    end)
+
+    local connTag = Instance.new("ObjectValue")
+    connTag.Name = "FlingConnection"
+    connTag.Value = flingConnection
+    connTag.Parent = torso
+end)
+
+-- Noclip button
+createToolButton("Noclip", function()
+    noclip = not noclip
+    for _, part in pairs(character:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.CanCollide = not noclip and true or false
+        end
+    end
+end)
+
+-- Infinite Health button
+createToolButton("Infinite Health", function()
+    healing = not healing
+    if healing then
+        humanoid.Health = humanoid.MaxHealth
+        local conn
+        conn = RunService.RenderStepped:Connect(function()
+            if healing then
+                humanoid.Health = humanoid.MaxHealth
+            else
+                conn:Disconnect()
+            end
+        end)
+    else
+        humanoid.Health = humanoid.MaxHealth
+    end
+end)
+
+-- Teleport Tool button
+createToolButton("Teleport Tool", function()
+    local tool = Instance.new("Tool")
+    tool.Name = "Teleport"
+    tool.RequiresHandle = false
+    tool.Parent = player.Backpack
+
+    tool.Activated:Connect(function()
+        local mouse = player:GetMouse()
+        local targetPos = mouse.Hit.Position
+        character:SetPrimaryPartCFrame(CFrame.new(targetPos + Vector3.new(0,3,0)))
+    end)
+end)
+
+-- Freeze Ray button
+createToolButton("Freeze Ray", function()
+    local player = game.Players.LocalPlayer
+
+    -- Create the tool
+    local tool = Instance.new("Tool")
+    tool.Name = "Freeze Ray"
+    tool.RequiresHandle = false
+    tool.Parent = player.Backpack
+
+    tool.Activated:Connect(function()
+        local mouse = player:GetMouse()
+        local target = mouse.Target
+        if target and target.Parent then
+            local humanoid = target.Parent:FindFirstChild("Humanoid")
+            if humanoid then
+                for _, part in pairs(target.Parent:GetChildren()) do
+                    if part:IsA("BasePart") then
+                        part.Anchored = true
+                        part.Color = Color3.fromRGB(150, 220, 255)
+                        part.Material = Enum.Material.Ice
+                    end
+                end
+                task.delay(5, function()
+                    for _, part in pairs(target.Parent:GetChildren()) do
+                        if part:IsA("BasePart") then
+                            part.Anchored = false
+                            part.Material = Enum.Material.Plastic
+                        end
+                    end
+                end)
+            end
+        end
+    end)
+end)
+
+-- === Rainbow Text Animation ===
+RunService.RenderStepped:Connect(function()
+    local time = 5
+    title.TextColor3 = rainbowColor(time)
+    credit.TextColor3 = rainbowColor(time)
+    closeBtn.TextColor3 = rainbowColor(time)
+    minBtn.TextColor3 = rainbowColor(time)
+    for _, btn in pairs(scrollFrame:GetChildren()) do
+        if btn:IsA("TextButton") then
+            btn.TextColor3 = rainbowColor(time)
+        end
+    end
+end)
+
+-- === Draggable GUI ===
+local dragging, dragInput, dragStart, startPos
+
+local function update(input)
+    local delta = input.Position - dragStart
+    mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+mainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+mainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if dragging and dragInput then
+        update(dragInput)
+    end
+end)
